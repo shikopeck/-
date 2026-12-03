@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>وادي الملوك - نظام إدارة صالات البلايستيشن السحابي</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --primary: #3b82f6;
+    --primary-hover: #2563eb;
+    --success: #10b981;
+    --warning: #f59e0b;
+    --danger: #ef4444;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --border: #334155;
+  }
+  * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
+  
+  /* Auth & Setup Screen */
+  .auth-overlay {
+    position: fixed; inset: 0; background: var(--bg); z-index: 2000;
+    display: flex; justify-content: center; align-items: center; padding: 20px;
+  }
+  .auth-box {
+    background: var(--card); padding: 30px; border-radius: 16px; width: 100%;
+    max-width: 450px; border: 1px solid var(--border); box-shadow: 0 20px 25px -5px rgba(0,0,0,0.5);
+  }
+  .auth-box h2 { margin-top: 0; color: var(--primary); text-align: center; }
+  
+  header {
+    display: flex; justify-content: space-between; align-items: center;
+    background: var(--card); padding: 15px 25px; border-radius: 12px;
+    border: 1px solid var(--border); margin-bottom: 20px; flex-wrap: wrap; gap: 15px;
+  }
+  .logo { font-size: 1.4rem; font-weight: bold; color: var(--primary); display: flex; align-items: center; gap: 10px; }
+  .sync-badge { font-size: 0.75rem; padding: 4px 10px; border-radius: 20px; background: rgba(16, 185, 129, 0.2); color: var(--success); border: 1px solid var(--success); }
+  .sync-badge.offline { background: rgba(245, 158, 11, 0.2); color: var(--warning); border-color: var(--warning); }
+  
+  .stats-bar { display: flex; gap: 15px; flex-wrap: wrap; }
+  .stat-box { background: var(--bg); padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border); text-align: center; }
+  .stat-box span { display: block; font-size: 0.75rem; color: var(--muted); }
+  .stat-box strong { font-size: 1.05rem; color: var(--success); }
+  
+  .nav-tabs { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+  .tab-btn {
+    background: var(--card); color: var(--text); border: 1px solid var(--border);
+    padding: 10px 18px; border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.2s;
+  }
+  .tab-btn.active { background: var(--primary); border-color: var(--primary); }
+  .section { display: none; }
+  .section.active { display: block; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 20px; }
+  
+  .device-card {
+    background: var(--card); border: 2px solid var(--border); border-radius: 14px;
+    padding: 18px; position: relative; transition: 0.3s;
+  }
+  .device-card.busy { border-color: var(--success); }
+  .device-card.time-up { border-color: var(--danger); animation: pulse 1s infinite; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); } 70% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); } 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); } }
+  
+  .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .device-title { font-size: 1.2rem; font-weight: bold; }
+  .badge { padding: 4px 10px; border-radius: 20px; font-size: 0.8rem; font-weight: bold; }
+  .badge-ps4 { background: #1d4ed8; color: #fff; }
+  .badge-ps5 { background: #7e22ce; color: #fff; }
+  .status-free { color: var(--muted); text-align: center; padding: 30px 0; font-size: 1.1rem; }
+  .timer-display { font-size: 2rem; font-weight: bold; text-align: center; font-family: monospace; margin: 10px 0; color: var(--success); }
+  .time-up .timer-display { color: var(--danger); }
+  .info-row { display: flex; justify-content: space-between; font-size: 0.9rem; color: var(--muted); margin-bottom: 6px; }
+  .info-row strong { color: var(--text); }
+  .btn-group { display: flex; gap: 8px; margin-top: 15px; flex-wrap: wrap; }
+  
+  button {
+    border: none; padding: 9px 14px; border-radius: 8px; cursor: pointer;
+    font-weight: bold; font-size: 0.9rem; transition: 0.2s; flex: 1;
+  }
+  .btn-primary { background: var(--primary); color: white; }
+  .btn-primary:hover { background: var(--primary-hover); }
+  .btn-success { background: var(--success); color: white; }
+  .btn-warning { background: var(--warning); color: #000; }
+  .btn-danger { background: var(--danger); color: white; }
+  .btn-secondary { background: #475569; color: white; }
+  
+  .modal {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8);
+    justify-content: center; align-items: center; z-index: 1000; padding: 15px;
+  }
+  .modal.open { display: flex; }
+  .modal-content {
+    background: var(--card); padding: 25px; border-radius: 14px; width: 100%;
+    max-width: 480px; border: 1px solid var(--border); max-height: 90vh; overflow-y: auto;
+  }
+  .form-group { margin-bottom: 15px; }
+  .form-group label { display: block; margin-bottom: 6px; color: var(--muted); font-size: 0.85rem; }
+  input, select, textarea {
+    width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--bg); color: var(--text); font-size: 0.95rem;
+  }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 12px; overflow: hidden; }
+  th, td { padding: 12px 15px; text-align: right; border-bottom: 1px solid var(--border); }
+  th { background: #0f172a; color: var(--muted); }
+  .cafe-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 10px; margin-bottom: 15px; }
+  .cafe-item {
+    background: var(--bg); border: 1px solid var(--border); padding: 12px;
+    border-radius: 10px; text-align: center; cursor: pointer; transition: 0.2s;
+  }
+  .cafe-item:hover { border-color: var(--primary); }
+  @media print {
+    body * { visibility: hidden; }
+    #receiptModal, #receiptModal * { visibility: visible; }
+    #receiptModal { position: absolute; left: 0; top: 0; background: white; color: black; width: 100%; }
+    .no-print { display: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<!-- شاشة تسجيل الدخول والربط السحابي -->
+<div id="authScreen" class="auth-overlay">
+  <div class="auth-box">
+    <h2>🎮 وادي الملوك</h2>
+    <p style="color:var(--muted); font-size:0.9rem; text-align:center; margin-bottom:20px;">تسجيل الدخول لمتابعة الصالة عن بُعد لحظة بلحظة</p>
+    
+    <div class="form-group">
+      <label>كود الصالة (Lounge ID) - اختر اسماً مميزاً لصالتك</label>
+      <input type="text" id="loginLoungeId" placeholder="مثال: valley_of_kings_2026">
+    </div>
+    <div class="form-group">
+      <label>كلمة المرور (PIN / Password)</label>
+      <input type="password" id="loginPin" placeholder="أدخل كلمة المرور">
+    </div>
+    <div class="form-group">
+      <label>الصلاحية</label>
+      <select id="loginRole">
+        <option value="admin">مدير الصالة (صلاحيات كاملة + تقفيل الوردية)</option>
+        <option value="cashier">كاشير (تشغيل الأجهزة والكافيتريا فقط)</option>
+      </select>
+    </div>
+    
+    <button class="btn-primary" style="width:100%; padding:12px; margin-bottom:10px;" onclick="handleLogin()">🚀 دخول للنظام</button>
+    <button class="btn-secondary" style="width:100%; font-size:0.8rem;" onclick="toggleCloudConfig()">☁️ إعدادات الربط السحابي (Firebase)</button>
+    
+    <div id="cloudConfigArea" style="display:none; margin-top:15px; border-top:1px solid var(--border); padding-top:15px;">
+      <label style="font-size:0.8rem; color:var(--warning); display:block; margin-bottom:5px;">رابط قاعدة بيانات Firebase Realtime Database:</label>
+      <input type="text" id="firebaseUrlInput" placeholder="https://your-project-default-rtdb.firebaseio.com" dir="ltr">
+      <small style="color:var(--muted); display:block; margin-top:5px; font-size:0.75rem;">اتركه فارغاً للعمل محلياً على هذا الجهاز فقط، أو ضع رابط Firebase للمزامنة الفورية بين الكاشير وهاتفك.</small>
+    </div>
+  </div>
+</div>
+
+<header>
+  <div class="logo">
+    🎮 وادي الملوك 
+    <span id="syncStatus" class="sync-badge offline">وضع محلي</span>
+  </div>
+  <div class="stats-bar">
+    <div class="stat-box"><span>الأجهزة النشطة</span><strong id="statActive">0 / 0</strong></div>
+    <div class="stat-box"><span>إيراد الوردية</span><strong id="statRevenue">0 ج.م</strong></div>
+    <div class="stat-box"><span>عدد الفواتير</span><strong id="statInvoices">0</strong></div>
+    <button class="btn-secondary" style="flex:0; padding:8px 12px;" onclick="logout()">خروج 🔒</button>
+  </div>
+</header>
+
+<div class="nav-tabs">
+  <button class="tab-btn active" onclick="switchTab('devices', this)">🖥️ الأجهزة والصالة</button>
+  <button class="tab-btn" onclick="switchTab('takeaway', this)">☕ بيع مباشر (تيك أواي)</button>
+  <button class="tab-btn" onclick="switchTab('reports', this)">📊 تقارير الوردية والفواتير</button>
+  <button class="tab-btn admin-only" onclick="switchTab('settings', this)">⚙️ إعدادات الأجهزة والأسعار</button>
+</div>
+
+<!-- قسم الأجهزة -->
+<div id="devices" class="section active">
+  <div class="grid" id="devicesGrid"></div>
+</div>
+
+<!-- قسم التيك أواي -->
+<div id="takeaway" class="section">
+  <div style="background:var(--card); padding:20px; border-radius:12px; max-width:700px; margin:auto; border:1px solid var(--border);">
+    <h3>🛒 طلب كافيتريا خارجي (بدون جهاز)</h3>
+    <div class="cafe-grid" id="takeawayItems"></div>
+    <div id="takeawayCart" style="margin:15px 0; border-top:1px solid var(--border); padding-top:10px;"></div>
+    <div style="display:flex; justify-content:space-between; align-items:center; font-size:1.2rem; margin-bottom:15px;">
+      <span>الإجمالي:</span>
+      <strong id="takeawayTotal" style="color:var(--success);">0 ج.م</strong>
+    </div>
+    <button class="btn-success" style="width:100%; padding:12px;" onclick="checkoutTakeaway()">✅ إتمام البيع وإصدار فاتورة</button>
+  </div>
+</div>
+
+<!-- قسم التقارير -->
+<div id="reports" class="section">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; flex-wrap:wrap; gap:10px;">
+    <h3>📑 سجل فواتير الوردية الحالية</h3>
+    <div style="display:flex; gap:10px;">
+      <button class="btn-primary" onclick="exportCSV()">📥 تصدير Excel (CSV)</button>
+      <button class="btn-danger admin-only" onclick="resetShift()">🔄 تقفيل وتصفير الوردية</button>
+    </div>
+  </div>
+  <div style="overflow-x:auto;">
+    <table>
+      <thead>
+        <tr>
+          <th>رقم الفاتورة</th>
+          <th>البيان / الجهاز</th>
+          <th>الوقت المستغرق</th>
+          <th>حساب اللعب</th>
+          <th>حساب البوفيه</th>
+          <th>الإجمالي</th>
+          <th>التوقيت</th>
+        </tr>
+      </thead>
+      <tbody id="invoicesTable"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- قسم الإعدادات -->
+<div id="settings" class="section">
+  <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap:20px;">
+    <div style="background:var(--card); padding:20px; border-radius:12px; border:1px solid var(--border);">
+      <h3>➕ إضافة / تعديل جهاز</h3>
+      <div class="form-group"><label>اسم الجهاز (مثلاً: جهاز 1 - VIP)</label><input type="text" id="newDevName"></div>
+      <div class="form-group">
+        <label>النوع</label>
+        <select id="newDevType"><option value="PS4">PS4</option><option value="PS5">PS5</option></select>
+      </div>
+      <div class="form-group"><label>سعر الساعة فردي (Single)</label><input type="number" id="newDevSingle" value="30"></div>
+      <div class="form-group"><label>سعر الساعة زوجي (Multi)</label><input type="number" id="newDevMulti" value="40"></div>
+      <button class="btn-primary" style="width:100%;" onclick="addDevice()">حفظ الجهاز</button>
+      <div id="settingsDevicesList" style="margin-top:20px;"></div>
+    </div>
+
+    <div style="background:var(--card); padding:20px; border-radius:12px; border:1px solid var(--border);">
+      <h3>☕ إدارة قائمة الكافيتريا</h3>
+      <div class="form-group"><label>اسم الصنف</label><input type="text" id="newCafeName" placeholder="مثلاً: شاي / قهوة / كانز"></div>
+      <div class="form-group"><label>السعر</label><input type="number" id="newCafePrice" value="15"></div>
+      <button class="btn-success" style="width:100%;" onclick="addCafeItem()">إضافة للقائمة</button>
+      <div id="settingsCafeList" style="margin-top:20px;"></div>
+    </div>
+
+    <div style="background:var(--card); padding:20px; border-radius:12px; border:1px solid var(--border);">
+      <h3>🔐 إعدادات الأمان والربط السحابي</h3>
+      <div class="form-group"><label>كلمة مرور المدير (Admin PIN)</label><input type="text" id="setAdminPin"></div>
+      <div class="form-group"><label>كلمة مرور الكاشير (Cashier PIN)</label><input type="text" id="setCashierPin"></div>
+      <div class="form-group"><label>رابط Firebase Realtime DB</label><input type="text" id="setFirebaseUrl" dir="ltr"></div>
+      <button class="btn-warning" style="width:100%;" onclick="saveSecuritySettings()">💾 حفظ وتحديث المزامنة</button>
+    </div>
+  </div>
+</div>
+
+<!-- نافذة بدء الجلسة -->
+<div id="startModal" class="modal">
+  <div class="modal-content">
+    <h3 id="startModalTitle">تشغيل جهاز</h3>
+    <div class="form-group">
+      <label>نوع اللعب</label>
+      <select id="sessionMode">
+        <option value="single">فردي (Single)</option>
+        <option value="multi">زوجي (Multi)</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>نظام الوقت</label>
+      <select id="sessionType" onchange="toggleDurationInput()">
+        <option value="open">وقت مفتوح (Open Time)</option>
+        <option value="fixed">وقت محدد (بالدقائق)</option>
+      </select>
+    </div>
+    <div class="form-group" id="durationGroup" style="display:none;">
+      <label>المدة بالدقائق (مثلاً 60 = ساعة)</label>
+      <input type="number" id="sessionMinutes" value="60" min="5" step="5">
+    </div>
+    <div class="btn-group">
+      <button class="btn-success" onclick="confirmStartSession()">بدء التشغيل ▶️</button>
+      <button class="btn-secondary" onclick="closeModal('startModal')">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<!-- نافذة إضافة طلبات للجهاز -->
+<div id="orderModal" class="modal">
+  <div class="modal-content">
+    <h3 id="orderModalTitle">إضافة طلبات للجهاز</h3>
+    <div class="cafe-grid" id="modalCafeGrid"></div>
+    <div id="deviceOrdersList" style="margin:15px 0; border-top:1px solid var(--border); padding-top:10px;"></div>
+    <button class="btn-primary" style="width:100%;" onclick="closeModal('orderModal')">تم</button>
+  </div>
+</div>
+
+<!-- نافذة الفاتورة -->
+<div id="receiptModal" class="modal">
+  <div class="modal-content" style="text-align:center;">
+    <h2>🎮 وادي الملوك</h2>
+    <p id="recDate" style="font-size:0.85rem; color:var(--muted);"></p>
+    <hr style="border-color:var(--border);">
+    <div id="recDetails" style="text-align:right; line-height:1.8; margin:15px 0;"></div>
+    <hr style="border-color:var(--border);">
+    <h2 id="recTotal" style="color:var(--success);"></h2>
+    <div class="btn-group no-print">
+      <button class="btn-primary" onclick="window.print()">🖨️ طباعة الفاتورة</button>
+      <button class="btn-secondary" onclick="closeModal('receiptModal')">إغلاق</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const defaultData = {
+  security: { adminPin: '1234', cashierPin: '0000' },
+  devices: [
+    { id: 1, name: 'جهاز 1', type: 'PS4', singlePrice: 30, multiPrice: 40, session: null },
+    { id: 2, name: 'جهاز 2', type: 'PS4', singlePrice: 30, multiPrice: 40, session: null },
+    { id: 3, name: 'جهاز 3', type: 'PS5', singlePrice: 50, multiPrice: 65, session: null },
+    { id: 4, name: 'جهاز 4 - VIP', type: 'PS5', singlePrice: 60, multiPrice: 80, session: null }
+  ],
+  cafe: [
+    { id: 1, name: 'شاي', price: 10 },
+    { id: 2, name: 'قهوة تركي', price: 15 },
+    { id: 3, name: 'نسكافيه', price: 20 },
+    { id: 4, name: 'كانز بيبسي', price: 20 },
+    { id: 5, name: 'مياه معدنية', price: 10 },
+    { id: 6, name: 'إندومي', price: 25 }
+  ],
+  invoices: []
+};
+
+let appData = JSON.parse(localStorage.getItem('ps_cloud_data')) || defaultData;
+let cloudConfig = JSON.parse(localStorage.getItem('ps_cloud_config')) || { loungeId: '', firebaseUrl: '', role: 'admin', loggedIn: false };
+let selectedDeviceId = null;
+let takeawayCart = [];
+let syncInterval = null;
+
+// تهيئة حقول الدخول المحفوظة
+document.getElementById('loginLoungeId').value = cloudConfig.loungeId || '';
+document.getElementById('firebaseUrlInput').value = cloudConfig.firebaseUrl || '';
+
+function toggleCloudConfig() {
+  const el = document.getElementById('cloudConfigArea');
+  el.style.display = el.style.display === 'none' ? 'block' : 'none';
+}
+
+async function handleLogin() {
+  const loungeId = document.getElementById('loginLoungeId').value.trim() || 'default_lounge';
+  const pin = document.getElementById('loginPin').value.trim();
+  const role = document.getElementById('loginRole').value;
+  let fbUrl = document.getElementById('firebaseUrlInput').value.trim();
+  if (fbUrl && fbUrl.endsWith('/')) fbUrl = fbUrl.slice(0, -1);
+
+  cloudConfig = { loungeId, firebaseUrl: fbUrl, role, loggedIn: true };
+  localStorage.setItem('ps_cloud_config', JSON.stringify(cloudConfig));
+
+  // إذا كان هناك رابط Firebase، اجلب البيانات أولاً للتحقق من كلمة المرور
+  if (fbUrl) {
+    await pullFromCloud();
+  }
+
+  const expectedPin = role === 'admin' ? (appData.security?.adminPin || '1234') : (appData.security?.cashierPin || '0000');
+  if (pin !== expectedPin) {
+    alert(`كلمة المرور غير صحيحة! (الافتراضي للمدير: 1234، وللكاشير: 0000)`);
+    return;
+  }
+
+  document.getElementById('authScreen').style.display = 'none';
+  applyRolePermissions();
+  startCloudSync();
+  updateStats();
+  renderDevices();
+}
+
+function logout() {
+  cloudConfig.loggedIn = false;
+  localStorage.setItem('ps_cloud_config', JSON.stringify(cloudConfig));
+  clearInterval(syncInterval);
+  document.getElementById('authScreen').style.display = 'flex';
+  document.getElementById('loginPin').value = '';
+}
+
+function applyRolePermissions() {
+  const isAdmin = cloudConfig.role === 'admin';
+  document.querySelectorAll('.admin-only').forEach(el => {
+    el.style.display = isAdmin ? '' : 'none';
+  });
+}
+
+// المزامنة السحابية عبر Firebase REST API
+async function pushToCloud() {
+  localStorage.setItem('ps_cloud_data', JSON.stringify(appData));
+  updateStats();
+  if (!cloudConfig.firebaseUrl) return;
+  try {
+    const res = await fetch(`${cloudConfig.firebaseUrl}/lounges/${cloudConfig.loungeId}.json`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(appData)
+    });
+    if (res.ok) setSyncBadge(true);
+  } catch (e) {
+    setSyncBadge(false);
+  }
+}
+
+async function pullFromCloud() {
+  if (!cloudConfig.firebaseUrl) return;
+  try {
+    const res = await fetch(`${cloudConfig.firebaseUrl}/lounges/${cloudConfig.loungeId}.json`);
+    if (res.ok) {
+      const remoteData = await res.json();
+      if (remoteData) {
+        // التأكد من وجود المصفوفات الأساسية (Firebase يحذف المصفوفات الفارغة)
+        remoteData.devices = remoteData.devices || [];
+        remoteData.cafe = remoteData.cafe || [];
+        remoteData.invoices = remoteData.invoices || [];
+        remoteData.devices.forEach(d => {
+          if (d.session) {
+            d.session.segments = d.session.segments || [];
+            d.session.orders = d.session.orders || [];
+          }
+        });
+        appData = remoteData;
+        localStorage.setItem('ps_cloud_data', JSON.stringify(appData));
+        updateStats();
+        if (document.getElementById('devices').classList.contains('active')) renderDevices();
+        if (document.getElementById('reports').classList.contains('active')) renderReports();
+      } else {
+        // أول مرة: رفع البيانات الافتراضية للسحابة
+        await pushToCloud();
+      }
+      setSyncBadge(true);
+    }
+  } catch (e) {
+    setSyncBadge(false);
+  }
+}
+
+function setSyncBadge(online) {
+  const badge = document.getElementById('syncStatus');
+  if (!cloudConfig.firebaseUrl) {
+    badge.className = 'sync-badge offline';
+    badge.innerText = 'وضع محلي (بدون سحابة)';
+  } else if (online) {
+    badge.className = 'sync-badge';
+    badge.innerText = `🟢 متصل سحابياً (${cloudConfig.loungeId})`;
+  } else {
+    badge.className = 'sync-badge offline';
+    badge.innerText = '🟡 تعذر الاتصال بالسحابة';
+  }
+}
+
+function startCloudSync() {
+  setSyncBadge(!!cloudConfig.firebaseUrl);
+  if (syncInterval) clearInterval(syncInterval);
+  if (cloudConfig.firebaseUrl) {
+    syncInterval = setInterval(pullFromCloud, 4000); // تحديث تلقائي كل 4 ثوانٍ
+  }
+}
+
+function playBeep() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    osc.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.3);
+  } catch(e) {}
+}
+
+function formatTime(seconds) {
+  const hrs = Math.floor(seconds / 3600);
+  const mins = Math.floor((seconds % 3600) / 60);
+  const secs = Math.floor(seconds % 60);
+  return `${String(hrs).padStart(2,'0')}:${String(mins).padStart(2,'0')}:${String(secs).padStart(2,'0')}`;
+}
+
+function calcSessionCost(device) {
+  if (!device.session) return { playCost: 0, cafeCost: 0, totalSeconds: 0 };
+  let totalCost = 0;
+  let totalSec = 0;
+  const now = Date.now();
+  (device.session.segments || []).forEach(seg => {
+    const end = seg.end || (device.session.paused ? seg.pauseStart : now);
+    const sec = Math.max(0, (end - seg.start) / 1000);
+    totalSec += sec;
+    const rate = seg.mode === 'single' ? device.singlePrice : device.multiPrice;
+    totalCost += (sec / 3600) * rate;
+  });
+  const cafeCost = (device.session.orders || []).reduce((sum, item) => sum + (item.price * item.qty), 0);
+  return { playCost: Math.round(totalCost * 100) / 100, cafeCost, totalSeconds: Math.floor(totalSec) };
+}
+
+function renderDevices() {
+  const grid = document.getElementById('devicesGrid');
+  grid.innerHTML = '';
+  appData.devices.forEach(dev => {
+    const card = document.createElement('div');
+    let isTimeUp = false;
+    let timerText = '00:00:00';
+    let costInfo = { playCost: 0, cafeCost: 0, totalSeconds: 0 };
+
+    if (dev.session) {
+      costInfo = calcSessionCost(dev);
+      if (dev.session.type === 'fixed') {
+        const rem = (dev.session.targetMinutes * 60) - costInfo.totalSeconds;
+        if (rem <= 0) {
+          isTimeUp = true;
+          timerText = 'انتهى الوقت!';
+          if (!dev.session.alerted) {
+            playBeep();
+            dev.session.alerted = true;
+            pushToCloud();
+          }
+        } else {
+          timerText = formatTime(rem);
+        }
+      } else {
+        timerText = formatTime(costInfo.totalSeconds);
+      }
+    }
+
+    card.className = `device-card ${dev.session ? 'busy' : ''} ${isTimeUp ? 'time-up' : ''}`;
+    const segs = dev.session ? (dev.session.segments || []) : [];
+    const currentMode = segs.length ? segs[segs.length - 1].mode : 'single';
+    const ordersCount = dev.session ? (dev.session.orders || []).reduce((s,i)=>s+i.qty,0) : 0;
+
+    card.innerHTML = `
+      <div class="card-header">
+        <span class="device-title">${dev.name}</span>
+        <span class="badge ${dev.type === 'PS5' ? 'badge-ps5' : 'badge-ps4'}">${dev.type}</span>
+      </div>
+      ${!dev.session ? `
+        <div class="status-free">الجهاز متاح حالياً</div>
+        <div class="info-row"><span>فردي: <strong>${dev.singlePrice} ج.م</strong></span><span>زوجي: <strong>${dev.multiPrice} ج.م</strong></span></div>
+        <div class="btn-group">
+          <button class="btn-primary" onclick="openStartModal(${dev.id})">▶️ تشغيل الجهاز</button>
+        </div>
+      ` : `
+        <div class="timer-display">${timerText}</div>
+        <div class="info-row"><span>النظام: <strong>${currentMode === 'single' ? 'فردي (Single)' : 'زوجي (Multi)'}</strong></span><span>${dev.session.type === 'open' ? 'وقت مفتوح' : 'محدد ' + dev.session.targetMinutes + ' د'}</span></div>
+        <div class="info-row"><span>حساب اللعب:</span><strong>${costInfo.playCost.toFixed(1)} ج.م</strong></div>
+        <div class="info-row"><span>طلبات البوفيه (${ordersCount}):</span><strong>${costInfo.cafeCost} ج.م</strong></div>
+        <div class="info-row" style="border-top:1px solid var(--border); padding-top:6px; font-size:1rem;"><span>الإجمالي الحالي:</span><strong style="color:var(--success);">${(costInfo.playCost + costInfo.cafeCost).toFixed(1)} ج.م</strong></div>
+        <div class="btn-group">
+          <button class="btn-warning" onclick="toggleMode(${dev.id})">🔄 ${currentMode === 'single' ? 'تحويل لزوجي' : 'تحويل لفردي'}</button>
+          <button class="btn-primary" onclick="openOrderModal(${dev.id})">☕ + طلب</button>
+        </div>
+        <div class="btn-group">
+          <button class="btn-secondary" onclick="togglePause(${dev.id})">${dev.session.paused ? '▶️ استئناف' : '⏸️ إيقاف مؤقت'}</button>
+          <button class="btn-danger" onclick="endSession(${dev.id})">⏹️ إنهاء وحساب</button>
+        </div>
+      `}
+    `;
+    grid.appendChild(card);
+  });
+}
+
+function openStartModal(id) {
+  selectedDeviceId = id;
+  const dev = appData.devices.find(d => d.id === id);
+  document.getElementById('startModalTitle').innerText = `تشغيل ${dev.name}`;
+  document.getElementById('startModal').classList.add('open');
+}
+
+function toggleDurationInput() {
+  const type = document.getElementById('sessionType').value;
+  document.getElementById('durationGroup').style.display = type === 'fixed' ? 'block' : 'none';
+}
+
+function confirmStartSession() {
+  const dev = appData.devices.find(d => d.id === selectedDeviceId);
+  const mode = document.getElementById('sessionMode').value;
+  const type = document.getElementById('sessionType').value;
+  const minutes = parseInt(document.getElementById('sessionMinutes').value) || 60;
+
+  dev.session = {
+    type,
+    targetMinutes: minutes,
+    paused: false,
+    alerted: false,
+    segments: [{ mode, start: Date.now(), end: null }],
+    orders: []
+  };
+  pushToCloud();
+  closeModal('startModal');
+  renderDevices();
+}
+
+function toggleMode(id) {
+  const dev = appData.devices.find(d => d.id === id);
+  if (!dev || !dev.session || dev.session.paused) return alert('يرجى استئناف اللعب أولاً لتغيير الوضع');
+  const now = Date.now();
+  const lastSeg = dev.session.segments[dev.session.segments.length - 1];
+  lastSeg.end = now;
+  const newMode = lastSeg.mode === 'single' ? 'multi' : 'single';
+  dev.session.segments.push({ mode: newMode, start: now, end: null });
+  pushToCloud();
+  renderDevices();
+}
+
+function togglePause(id) {
+  const dev = appData.devices.find(d => d.id === id);
+  const now = Date.now();
+  const lastSeg = dev.session.segments[dev.session.segments.length - 1];
+  if (!dev.session.paused) {
+    lastSeg.end = now;
+    dev.session.paused = true;
+  } else {
+    dev.session.segments.push({ mode: lastSeg.mode, start: now, end: null });
+    dev.session.paused = false;
+  }
+  pushToCloud();
+  renderDevices();
+}
+
+function openOrderModal(id) {
+  selectedDeviceId = id;
+  const dev = appData.devices.find(d => d.id === id);
+  document.getElementById('orderModalTitle').innerText = `طلبات ${dev.name}`;
+  const grid = document.getElementById('modalCafeGrid');
+  grid.innerHTML = appData.cafe.map(item => `
+    <div class="cafe-item" onclick="addOrderToDevice(${item.id})">
+      <strong>${item.name}</strong><br><span style="color:var(--success);">${item.price} ج.م</span>
+    </div>
+  `).join('');
+  renderDeviceOrders();
+  document.getElementById('orderModal').classList.add('open');
+}
+
+function addOrderToDevice(itemId) {
+  const dev = appData.devices.find(d => d.id === selectedDeviceId);
+  dev.session.orders = dev.session.orders || [];
+  const item = appData.cafe.find(c => c.id === itemId);
+  const existing = dev.session.orders.find(o => o.id === itemId);
+  if (existing) existing.qty++;
+  else dev.session.orders.push({ ...item, qty: 1 });
+  pushToCloud();
+  renderDeviceOrders();
+  renderDevices();
+}
+
+function renderDeviceOrders() {
+  const dev = appData.devices.find(d => d.id === selectedDeviceId);
+  const list = document.getElementById('deviceOrdersList');
+  const orders = dev.session.orders || [];
+  if (!orders.length) {
+    list.innerHTML = '<p style="color:var(--muted); text-align:center;">لا توجد طلبات مسجلة</p>';
+    return;
+  }
+  list.innerHTML = orders.map((o, idx) => `
+    <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+      <span>${o.name} (×${o.qty})</span>
+      <span>${o.price * o.qty} ج.م <button style="padding:2px 8px; background:var(--danger); color:white; margin-right:5px;" onclick="removeDeviceOrder(${idx})">×</button></span>
+    </div>
+  `).join('');
+}
+
+function removeDeviceOrder(idx) {
+  const dev = appData.devices.find(d => d.id === selectedDeviceId);
+  dev.session.orders.splice(idx, 1);
+  pushToCloud();
+  renderDeviceOrders();
+  renderDevices();
+}
+
+function endSession(id) {
+  const dev = appData.devices.find(d => d.id === id);
+  if (!confirm(`هل تريد إنهاء جلسة ${dev.name} وإصدار الفاتورة؟`)) return;
+  const costInfo = calcSessionCost(dev);
+  const finalPlay = Math.ceil(costInfo.playCost);
+  const total = finalPlay + costInfo.cafeCost;
+  const invoice = {
+    id: appData.invoices.length + 1001,
+    source: dev.name,
+    duration: formatTime(costInfo.totalSeconds),
+    playCost: finalPlay,
+    cafeCost: costInfo.cafeCost,
+    total: total,
+    orders: [...(dev.session.orders || [])],
+    time: new Date().toLocaleTimeString('ar-EG')
+  };
+  appData.invoices.unshift(invoice);
+  dev.session = null;
+  pushToCloud();
+  renderDevices();
+  showReceipt(invoice);
+}
+
+function showReceipt(inv) {
+  document.getElementById('recDate').innerText = `فاتورة رقم #${inv.id} | ${new Date().toLocaleDateString('ar-EG')} - ${inv.time}`;
+  let ordersHtml = (inv.orders && inv.orders.length) ? '<br><strong>الطلبات:</strong><br>' + inv.orders.map(o => `- ${o.name} (×${o.qty}): ${o.price*o.qty} ج.م`).join('<br>') : '';
+  document.getElementById('recDetails').innerHTML = `
+    <div><strong>البيان:</strong> ${inv.source}</div>
+    <div><strong>مدة اللعب:</strong> ${inv.duration}</div>
+    <div><strong>حساب اللعب:</strong> ${inv.playCost} ج.م</div>
+    <div><strong>حساب البوفيه:</strong> ${inv.cafeCost} ج.م</div>
+    ${ordersHtml}
+  `;
+  document.getElementById('recTotal').innerText = `الإجمالي: ${inv.total} ج.م`;
+  document.getElementById('receiptModal').classList.add('open');
+}
+
+function renderTakeaway() {
+  document.getElementById('takeawayItems').innerHTML = appData.cafe.map(item => `
+    <div class="cafe-item" onclick="addTakeaway(${item.id})">
+      <strong>${item.name}</strong><br><span style="color:var(--success);">${item.price} ج.م</span>
+    </div>
+  `).join('');
+  const cartDiv = document.getElementById('takeawayCart');
+  let total = 0;
+  cartDiv.innerHTML = takeawayCart.map((item, idx) => {
+    total += item.price * item.qty;
+    return `<div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+      <span>${item.name} (×${item.qty})</span>
+      <span>${item.price * item.qty} ج.م <button style="padding:2px 8px; background:var(--danger); color:white;" onclick="takeawayCart.splice(${idx},1); renderTakeaway();">×</button></span>
+    </div>`;
+  }).join('');
+  document.getElementById('takeawayTotal').innerText = `${total} ج.م`;
+}
+
+function addTakeaway(id) {
+  const item = appData.cafe.find(c => c.id === id);
+  const ex = takeawayCart.find(c => c.id === id);
+  if (ex) ex.qty++;
+  else takeawayCart.push({ ...item, qty: 1 });
+  renderTakeaway();
+}
+
+function checkoutTakeaway() {
+  if (!takeawayCart.length) return alert('السلة فارغة!');
+  const cafeCost = takeawayCart.reduce((s, i) => s + i.price * i.qty, 0);
+  const invoice = {
+    id: appData.invoices.length + 1001,
+    source: 'بيع مباشر (تيك أواي)',
+    duration: '-',
+    playCost: 0,
+    cafeCost,
+    total: cafeCost,
+    orders: [...takeawayCart],
+    time: new Date().toLocaleTimeString('ar-EG')
+  };
+  appData.invoices.unshift(invoice);
+  takeawayCart = [];
+  pushToCloud();
+  renderTakeaway();
+  showReceipt(invoice);
+}
+
+function renderReports() {
+  document.getElementById('invoicesTable').innerHTML = appData.invoices.map(inv => `
+    <tr>
+      <td>#${inv.id}</td>
+      <td>${inv.source}</td>
+      <td>${inv.duration}</td>
+      <td>${inv.playCost} ج.م</td>
+      <td>${inv.cafeCost} ج.م</td>
+      <td style="color:var(--success); font-weight:bold;">${inv.total} ج.م</td>
+      <td>${inv.time}</td>
+    </tr>
+  `).join('');
+}
+
+function exportCSV() {
+  let csv = '\uFEFFرقم الفاتورة,البيان,المدة,حساب اللعب,حساب البوفيه,الإجمالي,التوقيت\n';
+  appData.invoices.forEach(i => {
+    csv += `${i.id},"${i.source}",${i.duration},${i.playCost},${i.cafeCost},${i.total},"${i.time}"\n`;
+  });
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = `تقرير_وردية_${new Date().toISOString().slice(0,10)}.csv`;
+  link.click();
+}
+
+function resetShift() {
+  if (!confirm('تحذير: سيتم مسح سجل فواتير الوردية الحالية لبدء وردية جديدة. هل قمت بتصدير التقرير؟')) return;
+  appData.invoices = [];
+  pushToCloud();
+  renderReports();
+}
+
+function renderSettings() {
+  document.getElementById('settingsDevicesList').innerHTML = appData.devices.map((d, idx) => `
+    <div style="display:flex; justify-content:space-between; padding:8px; background:var(--bg); margin-bottom:6px; border-radius:6px;">
+      <span>${d.name} (${d.type}) - ف:${d.singlePrice} / ز:${d.multiPrice}</span>
+      <button style="flex:0; padding:4px 10px; background:var(--danger); color:white;" onclick="deleteDevice(${idx})">حذف</button>
+    </div>
+  `).join('');
+
+  document.getElementById('settingsCafeList').innerHTML = appData.cafe.map((c, idx) => `
+    <div style="display:flex; justify-content:space-between; padding:8px; background:var(--bg); margin-bottom:6px; border-radius:6px;">
+      <span>${c.name} - ${c.price} ج.م</span>
+      <button style="flex:0; padding:4px 10px; background:var(--danger); color:white;" onclick="deleteCafe(${idx})">حذف</button>
+    </div>
+  `).join('');
+
+  document.getElementById('setAdminPin').value = appData.security?.adminPin || '1234';
+  document.getElementById('setCashierPin').value = appData.security?.cashierPin || '0000';
+  document.getElementById('setFirebaseUrl').value = cloudConfig.firebaseUrl || '';
+}
+
+function saveSecuritySettings() {
+  const adminPin = document.getElementById('setAdminPin').value.trim() || '1234';
+  const cashierPin = document.getElementById('setCashierPin').value.trim() || '0000';
+  let fbUrl = document.getElementById('setFirebaseUrl').value.trim();
+  if (fbUrl && fbUrl.endsWith('/')) fbUrl = fbUrl.slice(0, -1);
+
+  appData.security = { adminPin, cashierPin };
+  cloudConfig.firebaseUrl = fbUrl;
+  localStorage.setItem('ps_cloud_config', JSON.stringify(cloudConfig));
+  pushToCloud();
+  startCloudSync();
+  alert('تم حفظ إعدادات الأمان والربط السحابي بنجاح!');
+}
+
+function addDevice() {
+  const name = document.getElementById('newDevName').value.trim();
+  const type = document.getElementById('newDevType').value;
+  const singlePrice = parseFloat(document.getElementById('newDevSingle').value) || 30;
+  const multiPrice = parseFloat(document.getElementById('newDevMulti').value) || 40;
+  if (!name) return alert('أدخل اسم الجهاز');
+  appData.devices.push({ id: Date.now(), name, type, singlePrice, multiPrice, session: null });
+  document.getElementById('newDevName').value = '';
+  pushToCloud();
+  renderSettings();
+}
+
+function deleteDevice(idx) {
+  if (appData.devices[idx].session) return alert('لا يمكن حذف جهاز يعمل حالياً');
+  appData.devices.splice(idx, 1);
+  pushToCloud();
+  renderSettings();
+}
+
+function addCafeItem() {
+  const name = document.getElementById('newCafeName').value.trim();
+  const price = parseFloat(document.getElementById('newCafePrice').value) || 10;
+  if (!name) return alert('أدخل اسم الصنف');
+  appData.cafe.push({ id: Date.now(), name, price });
+  document.getElementById('newCafeName').value = '';
+  pushToCloud();
+  renderSettings();
+}
+
+function deleteCafe(idx) {
+  appData.cafe.splice(idx, 1);
+  pushToCloud();
+  renderSettings();
+}
+
+function updateStats() {
+  const busyCount = appData.devices.filter(d => d.session).length;
+  document.getElementById('statActive').innerText = `${busyCount} / ${appData.devices.length}`;
+  const rev = appData.invoices.reduce((s, i) => s + i.total, 0);
+  document.getElementById('statRevenue').innerText = `${rev} ج.م`;
+  document.getElementById('statInvoices').innerText = appData.invoices.length;
+}
+
+function switchTab(tabId, btn) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(tabId).classList.add('active');
+  btn.classList.add('active');
+  if (tabId === 'devices') renderDevices();
+  if (tabId === 'takeaway') renderTakeaway();
+  if (tabId === 'reports') renderReports();
+  if (tabId === 'settings') renderSettings();
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+
+setInterval(() => {
+  if (cloudConfig.loggedIn && document.getElementById('devices').classList.contains('active')) {
+    renderDevices();
+  }
+}, 1000);
+</script>
+</body>
+</html>
